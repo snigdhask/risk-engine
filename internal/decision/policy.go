@@ -60,7 +60,7 @@ func NewResolver(thresholdsJSON json.RawMessage, version int, listChecker ListCh
 
 func (r *Resolver) Version() int { return r.version }
 
-func (r *Resolver) Resolve(ctx context.Context, tenantID uuid.UUID, score int, sensitivity string, ip, deviceID, userID string) (*PolicyResult, error) {
+func (r *Resolver) Resolve(ctx context.Context, tenantID uuid.UUID, score int, sensitivity, ip, deviceID, userID string) (*PolicyResult, error) {
 	if r.listChecker != nil {
 		allowed, err := r.listChecker.CheckAllowList(ctx, tenantID, ip, deviceID, userID)
 		if err != nil {

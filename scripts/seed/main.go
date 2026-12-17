@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"os"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -18,17 +17,23 @@ import (
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	_ = godotenv.Load()
 
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("config: %v", err)
+		return fmt.Errorf("config: %w", err)
 	}
 
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, cfg.Database.DSN())
 	if err != nil {
-		log.Fatalf("db: %v", err)
+		return fmt.Errorf("db: %w", err)
 	}
 	defer pool.Close()
 
@@ -44,11 +49,11 @@ func main() {
 		tenantID, "Demo Corp", "demo", "open",
 	)
 	if err != nil {
-		log.Fatalf("tenant: %v", err)
+		return fmt.Errorf("tenant: %w", err)
 	}
 	err = pool.QueryRow(ctx, `SELECT id FROM tenants WHERE slug = 'demo'`).Scan(&tenantID)
 	if err != nil {
-		log.Fatalf("tenant lookup: %v", err)
+		return fmt.Errorf("tenant lookup: %w", err)
 	}
 	fmt.Printf("Tenant ID:  %s\n", tenantID)
 
@@ -59,7 +64,7 @@ func main() {
 		tenantID, keyHash, "demo-key", []string{"evaluate", "ingest"},
 	)
 	if err != nil {
-		log.Fatalf("api_key: %v", err)
+		return fmt.Errorf("api_key: %w", err)
 	}
 	fmt.Printf("API Key:    %s  (store this — it won't be shown again)\n", rawKey)
 
@@ -78,7 +83,7 @@ func main() {
 			tenantID, u.externalID, fmt.Sprintf(`{"name":"%s"}`, u.label),
 		).Scan(&uid)
 		if err != nil {
-			log.Fatalf("user %s: %v", u.externalID, err)
+			return fmt.Errorf("user %s: %w", u.externalID, err)
 		}
 		userIDs[u.externalID] = uid
 		fmt.Printf("User:       %s -> %s\n", u.externalID, uid)
@@ -104,7 +109,7 @@ func main() {
 			tenantID, uid, d.deviceID, d.trust, d.confirmed,
 		)
 		if err != nil {
-			log.Fatalf("device %s: %v", d.deviceID, err)
+			return fmt.Errorf("device %s: %w", d.deviceID, err)
 		}
 		fmt.Printf("Device:     %s (%s, trust=%s)\n", d.deviceID, d.userExtID, d.trust)
 	}
@@ -151,7 +156,7 @@ func main() {
 			tenantID, r.name, condJSON, r.weight, r.reasonCode,
 		)
 		if err != nil {
-			log.Fatalf("rule %s: %v", r.reasonCode, err)
+			return fmt.Errorf("rule %s: %w", r.reasonCode, err)
 		}
 		fmt.Printf("Rule:       %s (weight=%+d)\n", r.reasonCode, r.weight)
 	}
@@ -159,7 +164,7 @@ func main() {
 	_, err = pool.Exec(ctx,
 		`UPDATE policies SET active = false WHERE tenant_id = $1`, tenantID)
 	if err != nil {
-		log.Fatalf("deactivate policies: %v", err)
+		return fmt.Errorf("deactivate policies: %w", err)
 	}
 
 	thresholds := decision.DefaultThresholds()
@@ -169,7 +174,7 @@ func main() {
 		tenantID, thresholds,
 	)
 	if err != nil {
-		log.Fatalf("policy: %v", err)
+		return fmt.Errorf("policy: %w", err)
 	}
 	fmt.Println("Policy:     v1 (default thresholds) active")
 
@@ -193,7 +198,7 @@ func main() {
   }' | python -m json.tool
 `, rawKey, "2026-12-17T10:30:00Z")
 
-	os.Exit(0)
+	return nil
 }
 
 func generateAPIKey() string {

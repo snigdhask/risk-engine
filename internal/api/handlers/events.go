@@ -21,11 +21,11 @@ func NewEventsHandler(pool *pgxpool.Pool) *EventsHandler {
 }
 
 type IngestEventRequest struct {
-	UserID    string         `json:"user_id"`
-	SessionID string         `json:"session_id"`
-	DeviceID  string         `json:"device_id"`
-	EventType string         `json:"event_type"`
-	Context   EventContext   `json:"context"`
+	UserID     string         `json:"user_id"`
+	SessionID  string         `json:"session_id"`
+	DeviceID   string         `json:"device_id"`
+	EventType  string         `json:"event_type"`
+	Context    EventContext   `json:"context"`
 	Attributes map[string]any `json:"attributes"`
 }
 
@@ -75,7 +75,7 @@ func (h *EventsHandler) Ingest(w http.ResponseWriter, r *http.Request) {
 		respond.Error(w, r, http.StatusInternalServerError, "INTERNAL", "failed to begin transaction")
 		return
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 
 	var eventIDs []uuid.UUID
 	for _, ev := range events {

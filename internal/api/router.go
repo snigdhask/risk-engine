@@ -19,7 +19,6 @@ func NewRouter(pool *pgxpool.Pool, cfg *config.Config) *chi.Mux {
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger)
 	r.Use(chiMiddleware.Recoverer)
-	r.Use(chiMiddleware.RealIP)
 
 	health := handlers.NewHealthHandler(pool)
 	r.Get("/healthz", health.Liveness)

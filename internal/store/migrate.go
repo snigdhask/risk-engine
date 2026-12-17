@@ -10,12 +10,12 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 )
 
-func RunMigrations(dsn string, migrationsPath string) error {
+func RunMigrations(dsn, migrationsPath string) error {
 	m, err := migrate.New("file://"+migrationsPath, dsn)
 	if err != nil {
 		return fmt.Errorf("creating migrator: %w", err)
 	}
-	defer m.Close()
+	defer func() { _, _ = m.Close() }()
 
 	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		return fmt.Errorf("running migrations: %w", err)

@@ -78,8 +78,8 @@ func Load() (*Config, error) {
 			{"log_", "log."},
 			{"auth_", "auth."},
 		} {
-			if strings.HasPrefix(s, m.prefix) {
-				return m.section + strings.TrimPrefix(s, m.prefix)
+			if rest, ok := strings.CutPrefix(s, m.prefix); ok {
+				return m.section + rest
 			}
 		}
 		return s

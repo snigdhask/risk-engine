@@ -258,7 +258,7 @@ func (h *EvaluateHandler) Evaluate(w http.ResponseWriter, r *http.Request) {
 		respond.Error(w, r, http.StatusInternalServerError, "INTERNAL", "transaction error")
 		return
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 
 	var assessmentID uuid.UUID
 	err = tx.QueryRow(ctx,
@@ -368,8 +368,8 @@ func (h *EvaluateHandler) GetDecision(w http.ResponseWriter, r *http.Request) {
 	}
 
 	resp.TrustScore = 100 - resp.RiskScore
-	json.Unmarshal(reasonsJSON, &resp.Reasons)
-	json.Unmarshal(actionsJSON, &resp.RecommendedActions)
+	_ = json.Unmarshal(reasonsJSON, &resp.Reasons)
+	_ = json.Unmarshal(actionsJSON, &resp.RecommendedActions)
 
 	if resp.Reasons == nil {
 		resp.Reasons = []scoring.Reason{}

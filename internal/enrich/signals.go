@@ -10,7 +10,7 @@ import (
 )
 
 type SignalDeriver struct {
-	pool            *pgxpool.Pool
+	pool              *pgxpool.Pool
 	highRiskCountries map[string]bool
 }
 

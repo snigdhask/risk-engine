@@ -21,7 +21,7 @@ type TenantInfo struct {
 	FailMode string
 }
 
-func HashAPIKey(raw string, pepper string) string {
+func HashAPIKey(raw, pepper string) string {
 	h := sha256.New()
 	h.Write([]byte(raw))
 	h.Write([]byte(pepper))

@@ -67,12 +67,12 @@ func (e *Evaluator) Evaluate(ctx context.Context, tenantID uuid.UUID, signals ma
 }
 
 type Condition struct {
-	Signal string        `json:"signal,omitempty"`
-	Op     string        `json:"op,omitempty"`
-	Value  any           `json:"value,omitempty"`
-	All    []Condition   `json:"all,omitempty"`
-	Any    []Condition   `json:"any,omitempty"`
-	Not    *Condition    `json:"not,omitempty"`
+	Signal string      `json:"signal,omitempty"`
+	Op     string      `json:"op,omitempty"`
+	Value  any         `json:"value,omitempty"`
+	All    []Condition `json:"all,omitempty"`
+	Any    []Condition `json:"any,omitempty"`
+	Not    *Condition  `json:"not,omitempty"`
 }
 
 func evalCondition(c Condition, signals map[string]any) bool {

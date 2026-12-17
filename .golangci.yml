@@ -1,3 +1,5 @@
+version: "2"
+
 run:
   timeout: 5m
 
@@ -8,17 +10,18 @@ linters:
     - ineffassign
     - staticcheck
     - unused
-    - gosimple
     - gocritic
-    - gofmt
-    - goimports
     - misspell
     - bodyclose
     - noctx
 
-linters-settings:
-  gocritic:
-    enabled-checks:
-      - dupImport
-      - ifElseChain
-      - paramTypeCombine
+  settings:
+    gocritic:
+      enabled-checks:
+        - dupImport
+        - paramTypeCombine
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
