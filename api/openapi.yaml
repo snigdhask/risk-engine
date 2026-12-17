@@ -1,0 +1,325 @@
+openapi: 3.1.0
+info:
+  title: ASRE — Adaptive Security and Risk Engine
+  version: 1.0.0
+  description: |
+    Multi-tenant REST API for continuous risk evaluation.
+    Returns explainable risk decisions (allow, step_up, restrict, deny) based on
+    configurable rules, contextual signals, and policy thresholds.
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+security:
+  - BearerAuth: []
+  - ApiKeyAuth: []
+
+paths:
+  /healthz:
+    get:
+      summary: Liveness probe
+      security: []
+      operationId: liveness
+      responses:
+        "200":
+          description: Service is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+  /readyz:
+    get:
+      summary: Readiness probe
+      security: []
+      operationId: readiness
+      responses:
+        "200":
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ready
+        "503":
+          description: Service not ready
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: not_ready
+                  reason:
+                    type: string
+                    example: database unavailable
+
+  /v1/events:
+    post:
+      summary: Ingest events
+      description: |
+        Accepts a single event or a JSON array of events. Events are persisted
+        with user, device, and session upserts. Returns 202 Accepted.
+      operationId: ingestEvents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/IngestEventRequest"
+                - type: array
+                  items:
+                    $ref: "#/components/schemas/IngestEventRequest"
+      responses:
+        "202":
+          description: Events accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted:
+                    type: integer
+                    example: 1
+                  event_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /v1/risk/evaluate:
+    post:
+      summary: Evaluate risk
+      description: |
+        Evaluates risk for a user action. Runs the enrichment pipeline,
+        evaluates rules, computes a risk score, and resolves a policy decision.
+        The assessment and decision are persisted transactionally.
+      operationId: evaluateRisk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluateRequest"
+      responses:
+        "200":
+          description: Risk evaluation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluateResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/decisions/{id}:
+    get:
+      summary: Get decision by ID
+      operationId: getDecision
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Decision details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluateResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+  schemas:
+    IngestEventRequest:
+      type: object
+      required:
+        - event_type
+      properties:
+        user_id:
+          type: string
+          example: u_8841
+        session_id:
+          type: string
+          example: s_123
+        device_id:
+          type: string
+          example: d_abc
+        event_type:
+          type: string
+          example: login
+        context:
+          type: object
+          properties:
+            ip:
+              type: string
+              example: "203.0.113.42"
+            user_agent:
+              type: string
+              example: "Mozilla/5.0 Chrome/120.0"
+            device_id:
+              type: string
+              example: d_abc
+            timestamp:
+              type: string
+              format: date-time
+        attributes:
+          type: object
+          additionalProperties: true
+
+    EvaluateRequest:
+      type: object
+      required:
+        - user_id
+        - event_type
+      properties:
+        user_id:
+          type: string
+          example: u_8841
+        session_id:
+          type: string
+          example: s_123
+        event_type:
+          type: string
+          example: fund_transfer
+        resource_sensitivity:
+          type: string
+          enum: [low, medium, high]
+          default: medium
+        context:
+          type: object
+          properties:
+            ip:
+              type: string
+              example: "203.0.113.42"
+            user_agent:
+              type: string
+              example: "Mozilla/5.0 Chrome/120.0"
+            device_id:
+              type: string
+              example: d_abc
+            timestamp:
+              type: string
+              format: date-time
+        attributes:
+          type: object
+          additionalProperties: true
+          example:
+            amount: 4500
+            currency: INR
+
+    EvaluateResponse:
+      type: object
+      properties:
+        decision_id:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum: [allow, step_up, restrict, deny]
+        risk_score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 58
+        trust_score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 42
+        reasons:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                example: NEW_DEVICE
+              weight:
+                type: integer
+                example: 25
+        recommended_actions:
+          type: array
+          items:
+            type: string
+          example: [require_mfa]
+        policy_version:
+          type: integer
+          example: 1
+        evaluated_at:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: event_type is required
+            request_id:
+              type: string
+              format: uuid
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing or invalid API key
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
